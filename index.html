@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Unity-like Editor с заданиями</title>
+	<style>
+		* {
+			margin: 0;
+			padding: 0;
+			box-sizing: border-box;
+			font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+		}
+
+		body {
+			background-color: #2d2d30;
+			color: #d4d4d4;
+			height: 100vh;
+			overflow: hidden;
+		}
+
+		.container {
+			display: flex;
+			flex-direction: column;
+			height: 100vh;
+		}
+
+		/* Верхняя панель */
+		.top-panel {
+			background-color: #3e3e42;
+			padding: 8px;
+			display: flex;
+			align-items: center;
+			border-bottom: 1px solid #1e1e1e;
+		}
+
+		.top-panel button {
+			background-color: #007acc;
+			border: none;
+			color: white;
+			padding: 6px 12px;
+			margin-right: 8px;
+			border-radius: 3px;
+			cursor: pointer;
+			font-size: 13px;
+		}
+
+		.top-panel button:hover {
+			background-color: #005a9e;
+		}
+
+		.top-panel button:disabled {
+			background-color: #5a5a5a;
+			cursor: not-allowed;
+		}
+
+		.top-panel .divider {
+			width: 1px;
+			height: 20px;
+			background-color: #5a5a5a;
+			margin: 0 10px;
+		}
+
+		/* Панель заданий */
+		.tasks-panel {
+			background-color: #252526;
+			padding: 15px;
+			border-bottom: 1px solid #1e1e1e;
+			max-height: 200px;
+			overflow-y: auto;
+		}
+
+		.tasks-panel h3 {
+			margin-bottom: 10px;
+			color: #4ec9b0;
+		}
+
+		.task-item {
+			margin-bottom: 8px;
+			padding: 8px;
+			border-radius: 4px;
+			background-color: #2d2d30;
+			display: flex;
+			align-items: center;
+		}
+
+		.task-item.completed {
+			background-color: #1e3a1e;
+			border-left: 3px solid #4ec9b0;
+		}
+
+		.task-item.active {
+			background-color: #2a3a4a;
+			border-left: 3px solid #007acc;
+		}
+
+		.task-checkbox {
+			margin-right: 10px;
+			color: #4ec9b0;
+		}
+
+		.task-text {
+			flex: 1;
+			font-size: 14px;
+		}
+
+		.task-hint {
+			font-size: 12px;
+			color: #9e9e9e;
+			margin-top: 4px;
+		}
+
+		/* Основная рабочая область */
+		.workspace {
+			display: flex;
+			flex: 1;
+			overflow: hidden;
+		}
+
+		/* Левая панель */
+		.left-panel {
+			width: 250px;
+			background-color: #252526;
+			display: flex;
+			flex-direction: column;
+			border-right: 1px solid #1e1e1e;
+		}
+
+		.panel-header {
+			padding: 10px;
+			background-color: #2d2d30;
+			font-weight: bold;
+			font-size: 13px;
+			border-bottom: 1px solid #1e1e1e;
+		}
+
+		.hierarchy-list {
+			padding: 5px;
+			flex: 1;
+			overflow-y: auto;
+		}
+
+		.hierarchy-item {
+			padding: 6px 10px;
+			cursor: pointer;
+			font-size: 13px;
+			border-radius: 3px;
+			margin-bottom: 2px;
+			display: flex;
+			align-items: center;
+		}
+
+		.hierarchy-item:hover {
+			background-color: #2a2d2e;
+		}
+
+		.hierarchy-item.selected {
+			background-color: #37373d;
+		}
+
+		.hierarchy-item .icon {
+			margin-right: 6px;
+			color: #4ec9b0;
+		}
+
+		/* Центральная область - сцена */
+		.scene-area {
+			flex: 1;
+			background-color: #1e1e1e;
+			display: flex;
+			flex-direction: column;
+			position: relative;
+			overflow: hidden;
+		}
+
+		.scene-toolbar {
+			padding: 8px;
+			background-color: #2d2d30;
+			display: flex;
+			border-bottom: 1px solid #1e1e1e;
+		}
+
+		.scene-toolbar button {
+			background: none;
+			border: 1px solid #5a5a5a;
+			color: #d4d4d4;
+			padding: 4px 8px;
+			margin-right: 4px;
+			border-radius: 3px;
+			cursor: pointer;
+			font-size: 12px;
+		}
+
+		.scene-toolbar button:hover {
+			background-color: #3e3e42;
+		}
+
+		.scene-content {
+			flex: 1;
+			position: relative;
+			overflow: hidden;
+		}
+
+		.scene-grid {
+			position: absolute;
+			width: 100%;
+			height: 100%;
+			background-image:
+				linear-gradient(rgba(66, 66, 66, 0.3) 1px, transparent 1px),
+				linear-gradient(90deg, rgba(66, 66, 66, 0.3) 1px, transparent 1px);
+			background-size: 20px 20px;
+		}
+
+		.scene-object {
+			position: absolute;
+			width: 80px;
+			height: 80px;
+			border: 2px solid #007acc;
+			border-radius: 4px;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			background-color: rgba(30, 30, 30, 0.8);
+			cursor: move;
+			user-select: none;
+			transform-origin: center;
+			transition: transform 0.2s;
+		}
+
+		.scene-object.selected {
+			border-color: #4ec9b0;
+			box-shadow: 0 0 10px rgba(78, 201, 176, 0.5);
+		}
+
+		.scene-object .object-icon {
+			font-size: 24px;
+			margin-bottom: 5px;
+			color: #4ec9b0;
+		}
+
+		.scene-object .object-name {
+			font-size: 11px;
+			text-align: center;
+			max-width: 70px;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.scene-object .object-grade {
+			font-size: 10px;
+			color: #ffcc00;
+			margin-top: 3px;
+		}
+
+		/* Правая панель - инспектор */
+		.right-panel {
+			width: 300px;
+			background-color: #252526;
+			display: flex;
+			flex-direction: column;
+			border-left: 1px solid #1e1e1e;
+		}
+
+		.inspector-content {
+			padding: 10px;
+			flex: 1;
+			overflow-y: auto;
+		}
+
+		.inspector-section {
+			margin-bottom: 15px;
+			border-bottom: 1px solid #3e3e42;
+			padding-bottom: 10px;
+		}
+
+		.inspector-section h3 {
+			font-size: 13px;
+			margin-bottom: 8px;
+			color: #cccccc;
+		}
+
+		.property {
+			margin-bottom: 8px;
+		}
+
+		.property label {
+			display: block;
+			font-size: 12px;
+			margin-bottom: 4px;
+			color: #9e9e9e;
+		}
+
+		.property input,
+		.property select {
+			width: 100%;
+			padding: 6px;
+			background-color: #3c3c3c;
+			border: 1px solid #5a5a5a;
+			color: #d4d4d4;
+			border-radius: 3px;
+			font-size: 12px;
+		}
+
+		.property input:focus,
+		.property select:focus {
+			outline: none;
+			border-color: #007acc;
+		}
+
+		.transform-controls {
+			display: flex;
+			gap: 5px;
+			margin-top: 5px;
+		}
+
+		.transform-controls button {
+			flex: 1;
+			background-color: #007acc;
+			border: none;
+			color: white;
+			padding: 4px;
+			border-radius: 3px;
+			cursor: pointer;
+			font-size: 11px;
+		}
+
+		.transform-controls button:hover {
+			background-color: #005a9e;
+		}
+
+		.grade-slider {
+			width: 100%;
+			margin: 10px 0;
+		}
+
+		.grade-display {
+			text-align: center;
+			font-size: 24px;
+			font-weight: bold;
+			margin: 15px 0;
+			padding: 10px;
+			border-radius: 5px;
+			background-color: #2d2d30;
+		}
+
+		.grade-excellent {
+			color: #4ec9b0;
+		}
+
+		.grade-good {
+			color: #b5cea8;
+		}
+
+		.grade-average {
+			color: #ce9178;
+		}
+
+		.grade-poor {
+			color: #f44747;
+		}
+
+		/* Нижняя панель */
+		.bottom-panel {
+			height: 150px;
+			background-color: #1e1e1e;
+			border-top: 1px solid #3e3e42;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.console-tabs {
+			display: flex;
+			background-color: #2d2d30;
+			padding: 5px 10px 0;
+		}
+
+		.console-tab {
+			padding: 5px 10px;
+			font-size: 12px;
+			cursor: pointer;
+			border-top-left-radius: 3px;
+			border-top-right-radius: 3px;
+			margin-right: 2px;
+		}
+
+		.console-tab.active {
+			background-color: #1e1e1e;
+		}
+
+		.console-content {
+			flex: 1;
+			padding: 8px;
+			font-family: 'Consolas', monospace;
+			font-size: 12px;
+			overflow-y: auto;
+			color: #cccccc;
+		}
+
+		.console-line {
+			margin-bottom: 3px;
+		}
+
+		.log-info {
+			color: #569cd6;
+		}
+
+		.log-warning {
+			color: #ffcc00;
+		}
+
+		.log-error {
+			color: #f44747;
+		}
+
+		.log-success {
+			color: #4ec9b0;
+		}
+
+		/* Модальное окно с результатами */
+		.modal {
+			display: none;
+			position: fixed;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 100%;
+			background-color: rgba(0, 0, 0, 0.7);
+			z-index: 1000;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.modal-content {
+			background-color: #252526;
+			padding: 30px;
+			border-radius: 8px;
+			max-width: 500px;
+			width: 90%;
+			text-align: center;
+		}
+
+		.modal h2 {
+			color: #4ec9b0;
+			margin-bottom: 20px;
+		}
+
+		.final-grade {
+			font-size: 48px;
+			font-weight: bold;
+			margin: 20px 0;
+			padding: 20px;
+			border-radius: 8px;
+			background-color: #2d2d30;
+		}
+
+		.modal button {
+			background-color: #007acc;
+			border: none;
+			color: white;
+			padding: 10px 20px;
+			border-radius: 4px;
+			cursor: pointer;
+			font-size: 16px;
+			margin-top: 20px;
+		}
+
+		.modal button:hover {
+			background-color: #005a9e;
+		}
+	</style>
+</head>
+
+<body>
+	<div class="container">
+		<!-- Верхняя панель -->
+		<div class="top-panel">
+			<button>File</button>
+			<button>Edit</button>
+			<button>Assets</button>
+			<button id="create-gameobject">GameObject</button>
+			<button>Component</button>
+			<button>Window</button>
+			<button>Help</button>
+			<div class="divider"></div>
+			<button id="play-btn">▶ Play</button>
+			<button id="pause-btn">❚❚ Pause</button>
+			<button id="stop-btn">◼ Stop</button>
+		</div>
+
+		<!-- Панель заданий -->
+		<div class="tasks-panel" id="tasks-panel">
+			<h3>Задания</h3>
+			<div id="tasks-list">
+				<!-- Задания будут добавлены через JS -->
+			</div>
+		</div>
+
+		<!-- Основная рабочая область -->
+		<div class="workspace">
+			<!-- Левая панель - иерархия -->
+			<div class="left-panel">
+				<div class="panel-header">Hierarchy</div>
+				<div class="hierarchy-list" id="hierarchy-list">
+					<!-- Элементы иерархии будут добавлены через JS -->
+				</div>
+			</div>
+
+			<!-- Центральная область - сцена -->
+			<div class="scene-area">
+				<div class="scene-toolbar">
+					<button>Hand</button>
+					<button>Move</button>
+					<button>Rotate</button>
+					<button>Scale</button>
+					<button>Rect</button>
+					<div style="flex: 1;"></div>
+					<button>2D</button>
+					<button>Lighting</button>
+					<button>Audio</button>
+				</div>
+				<div class="scene-content" id="scene-content">
+					<div class="scene-grid"></div>
+					<!-- Объекты сцены будут добавлены через JS -->
+				</div>
+			</div>
+
+			<!-- Правая панель - инспектор -->
+			<div class="right-panel">
+				<div class="panel-header">Inspector</div>
+				<div class="inspector-content" id="inspector-content">
+					<div id="no-selection">
+						<p>Выберите объект для просмотра и редактирования свойств</p>
+					</div>
+					<!-- Содержимое инспектора будет обновляться через JS -->
+				</div>
+			</div>
+		</div>
+
+		<!-- Нижняя панель - консоль -->
+		<div class="bottom-panel">
+			<div class="console-tabs">
+				<div class="console-tab active">Console</div>
+				<div class="console-tab">Statistics</div>
+				<div class="console-tab">Animation</div>
+			</div>
+			<div class="console-content" id="console-content">
+				<!-- Сообщения консоли будут добавлены через JS -->
+			</div>
+		</div>
+	</div>
+
+	<!-- Модальное окно с результатами -->
+	<div class="modal" id="results-modal">
+		<div class="modal-content">
+			<h2>Завершение работы</h2>
+			<p>Поздравляем! Вы выполнили все задания.</p>
+			<div class="final-grade" id="final-grade">0/100</div>
+			<p id="grade-description">Оценка загружается...</p>
+			<button id="close-modal">Закрыть</button>
+		</div>
+	</div>
+
+	<script>
+		// Данные приложения
+        const appState = {
+            objects: [
+                { id: 1, name: "Main Camera", type: "Camera", x: 100, y: 100, grade: 85, scale: 1, rotation: 0, attachedTo: null },
+                { id: 2, name: "Directional Light", type: "Light", x: 300, y: 150, grade: 90, scale: 1, rotation: 0, attachedTo: null }
+            ],
+            selectedObject: null,
+            isPlaying: false,
+            nextObjectId: 3,
+            tasks: [
+                { 
+                    id: 1, 
+                    text: "Создайте новый GameObject", 
+                    hint: "Нажмите кнопку 'GameObject' в верхней панели", 
+                    completed: false,
+                    action: "create_object"
+                },
+                { 
+                    id: 2, 
+                    text: "Переименуйте созданный объект в 'Player'", 
+                    hint: "Выберите объект и измените его имя в инспекторе", 
+                    completed: false,
+                    action: "rename_object"
+                },
+                { 
+                    id: 3, 
+                    text: "Переместите объект Player в центр сцены", 
+                    hint: "Перетащите объект мышью в центр сцены", 
+                    completed: false,
+                    action: "move_object"
+                },
+                { 
+                    id: 4, 
+                    text: "Увеличьте масштаб объекта Player до 2.0", 
+                    hint: "Выберите Player и в инспекторе нажмите кнопку 'Увеличить масштаб'", 
+                    completed: false,
+                    action: "scale_object"
+                },
+                { 
+                    id: 5, 
+                    text: "Поверните объект Player на 45 градусов", 
+                    hint: "Выберите Player и в инспекторе нажмите кнопку 'Повернуть'", 
+                    completed: false,
+                    action: "rotate_object"
+                },
+                { 
+                    id: 6, 
+                    text: "Создайте еще один GameObject", 
+                    hint: "Снова нажмите кнопку 'GameObject'", 
+                    completed: false,
+                    action: "create_second_object"
+                },
+                { 
+                    id: 7, 
+                    text: "Переименуйте второй объект в 'Enemy'", 
+                    hint: "Выберите второй объект и измените его имя", 
+                    completed: false,
+                    action: "rename_second_object"
+                },
+                { 
+                    id: 8, 
+                    text: "Измените тип объекта Enemy на 'Camera'", 
+                    hint: "В инспекторе измените тип объекта", 
+                    completed: false,
+                    action: "change_object_type"
+                },
+                { 
+                    id: 9, 
+                    text: "Прикрепите камеру Enemy к объекту Player", 
+                    hint: "Выберите Enemy, затем в инспекторе нажмите 'Прикрепить к Player'", 
+                    completed: false,
+                    action: "attach_camera"
+                },
+                { 
+                    id: 10, 
+                    text: "Выберите объект Main Camera", 
+                    hint: "Кликните на объект Main Camera в сцене или иерархии", 
+                    completed: false,
+                    action: "select_camera"
+                },
+                { 
+                    id: 11, 
+                    text: "Установите оценку 75 для объекта Main Camera", 
+                    hint: "Используйте ползунок в инспекторе", 
+                    completed: false,
+                    action: "set_camera_grade"
+                },
+                { 
+                    id: 12, 
+                    text: "Запустите режим Play", 
+                    hint: "Нажмите кнопку 'Play' в верхней панели", 
+                    completed: false,
+                    action: "play_mode"
+                },
+                { 
+                    id: 13, 
+                    text: "Остановите режим Play", 
+                    hint: "Нажмите кнопку 'Stop' в верхней панели", 
+                    completed: false,
+                    action: "stop_mode"
+                }
+            ],
+            activeTaskIndex: 0
+        };
+
+        // Инициализация приложения
+        function init() {
+            renderTasks();
+            renderHierarchy();
+            renderScene();
+            setupEventListeners();
+            addConsoleMessage("Unity-like Editor initialized successfully", "success");
+            addConsoleMessage("Начните выполнение заданий, следуя инструкциям в панели заданий", "info");
+        }
+
+        // Рендеринг списка заданий
+        function renderTasks() {
+            const tasksList = document.getElementById('tasks-list');
+            tasksList.innerHTML = '';
+            
+            appState.tasks.forEach((task, index) => {
+                const taskItem = document.createElement('div');
+                taskItem.className = 'task-item';
+                
+                if (task.completed) {
+                    taskItem.classList.add('completed');
+                } else if (index === appState.activeTaskIndex) {
+                    taskItem.classList.add('active');
+                }
+                
+                taskItem.innerHTML = `
+                    <div class="task-checkbox">${task.completed ? '✓' : '○'}</div>
+                    <div class="task-text">
+                        ${task.text}
+                        <div class="task-hint">${task.hint}</div>
+                    </div>
+                `;
+                
+                tasksList.appendChild(taskItem);
+            });
+        }
+
+        // Проверка выполнения заданий
+        function checkTaskCompletion() {
+            const currentTask = appState.tasks[appState.activeTaskIndex];
+            
+            if (!currentTask || currentTask.completed) return;
+            
+            let isCompleted = false;
+            
+            switch(currentTask.action) {
+                case "create_object":
+                    // Проверяем, есть ли объект с именем "New GameObject"
+                    isCompleted = appState.objects.some(obj => obj.name === "New GameObject");
+                    break;
+                case "rename_object":
+                    // Проверяем, есть ли объект с именем "Player"
+                    isCompleted = appState.objects.some(obj => obj.name === "Player");
+                    break;
+                case "move_object":
+                    // Проверяем, находится ли Player в центре сцены (приблизительно)
+                    const player = appState.objects.find(obj => obj.name === "Player");
+                    isCompleted = player && player.x > 250 && player.x < 450 && player.y > 150 && player.y < 350;
+                    break;
+                case "scale_object":
+                    // Проверяем, увеличен ли масштаб Player до 2.0
+                    const scaledPlayer = appState.objects.find(obj => obj.name === "Player");
+                    isCompleted = scaledPlayer && Math.abs(scaledPlayer.scale - 2.0) < 0.1;
+                    break;
+                case "rotate_object":
+                    // Проверяем, повернут ли Player на 45 градусов
+                    const rotatedPlayer = appState.objects.find(obj => obj.name === "Player");
+                    isCompleted = rotatedPlayer && Math.abs(rotatedPlayer.rotation - 45) < 1;
+                    break;
+                case "create_second_object":
+                    // Проверяем, есть ли второй созданный объект
+                    isCompleted = appState.objects.some(obj => obj.name === "New GameObject" || obj.name === "New GameObject (1)");
+                    break;
+                case "rename_second_object":
+                    // Проверяем, есть ли объект с именем "Enemy"
+                    isCompleted = appState.objects.some(obj => obj.name === "Enemy");
+                    break;
+                case "change_object_type":
+                    // Проверяем, изменился ли тип объекта Enemy на Camera
+                    const enemy = appState.objects.find(obj => obj.name === "Enemy");
+                    isCompleted = enemy && enemy.type === "Camera";
+                    break;
+                case "attach_camera":
+                    // Проверяем, прикреплена ли камера Enemy к Player
+                    const enemyCamera = appState.objects.find(obj => obj.name === "Enemy" && obj.type === "Camera");
+                    isCompleted = enemyCamera && enemyCamera.attachedTo === "Player";
+                    break;
+                case "select_camera":
+                    // Проверяем, выбран ли объект Main Camera
+                    isCompleted = appState.selectedObject && appState.selectedObject.name === "Main Camera";
+                    break;
+                case "set_camera_grade":
+                    // Проверяем, установлена ли оценка 75 для Main Camera
+                    const camera = appState.objects.find(obj => obj.name === "Main Camera");
+                    isCompleted = camera && camera.grade === 75;
+                    break;
+                case "play_mode":
+                    // Проверяем, запущен ли режим Play
+                    isCompleted = appState.isPlaying;
+                    break;
+                case "stop_mode":
+                    // Проверяем, остановлен ли режим Play
+                    isCompleted = !appState.isPlaying;
+                    break;
+            }
+            
+            if (isCompleted) {
+                currentTask.completed = true;
+                addConsoleMessage(`Задание выполнено: ${currentTask.text}`, "success");
+                
+                // Переходим к следующему заданию
+                appState.activeTaskIndex++;
+                
+                // Если все задания выполнены, показываем результаты
+                if (appState.activeTaskIndex >= appState.tasks.length) {
+                    showResults();
+                }
+                
+                renderTasks();
+            }
+        }
+
+        // Показ результатов
+        function showResults() {
+            const completedTasks = appState.tasks.filter(task => task.completed).length;
+            const totalTasks = appState.tasks.length;
+            const grade = Math.round((completedTasks / totalTasks) * 100);
+            
+            const finalGradeElement = document.getElementById('final-grade');
+            finalGradeElement.textContent = `${grade}/100`;
+            finalGradeElement.className = 'final-grade ' + getGradeClass(grade);
+            
+            const gradeDescription = document.getElementById('grade-description');
+            gradeDescription.textContent = getGradeDescription(grade);
+            
+            document.getElementById('results-modal').style.display = 'flex';
+            
+            addConsoleMessage(`Все задания завершены! Ваша оценка: ${grade}/100`, "success");
+        }
+
+        // Рендеринг иерархии объектов
+        function renderHierarchy() {
+            const hierarchyList = document.getElementById('hierarchy-list');
+            hierarchyList.innerHTML = '';
+            
+            appState.objects.forEach(obj => {
+                const item = document.createElement('div');
+                item.className = 'hierarchy-item';
+                if (appState.selectedObject && appState.selectedObject.id === obj.id) {
+                    item.classList.add('selected');
+                }
+                
+                let attachedInfo = '';
+                if (obj.attachedTo) {
+                    attachedInfo = ` (прикреплена к ${obj.attachedTo})`;
+                }
+                
+                item.innerHTML = `
+                    <span class="icon">◉</span>
+                    <span>${obj.name}${attachedInfo}</span>
+                `;
+                
+                item.addEventListener('click', () => selectObject(obj));
+                hierarchyList.appendChild(item);
+            });
+        }
+
+        // Рендеринг сцены с объектами
+        function renderScene() {
+            const sceneContent = document.getElementById('scene-content');
+            // Очищаем только объекты, оставляем сетку
+            const objects = sceneContent.querySelectorAll('.scene-object');
+            objects.forEach(obj => obj.remove());
+            
+            appState.objects.forEach(obj => {
+                const sceneObj = document.createElement('div');
+                sceneObj.className = 'scene-object';
+                if (appState.selectedObject && appState.selectedObject.id === obj.id) {
+                    sceneObj.classList.add('selected');
+                }
+                
+                sceneObj.style.left = `${obj.x}px`;
+                sceneObj.style.top = `${obj.y}px`;
+                
+                // Применяем трансформации
+                sceneObj.style.transform = `scale(${obj.scale}) rotate(${obj.rotation}deg)`;
+                
+                let icon = '◉';
+                if (obj.type === 'Camera') icon = '📷';
+                if (obj.type === 'Light') icon = '💡';
+                
+                let attachedInfo = '';
+                if (obj.attachedTo) {
+                    attachedInfo = `<div class="object-grade">Прикреплена к ${obj.attachedTo}</div>`;
+                }
+                
+                sceneObj.innerHTML = `
+                    <div class="object-icon">${icon}</div>
+                    <div class="object-name">${obj.name}</div>
+                    <div class="object-grade">${obj.grade}/100</div>
+                    ${attachedInfo}
+                `;
+                
+                // Перетаскивание объектов
+                sceneObj.addEventListener('mousedown', startDrag);
+                
+                sceneObj.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectObject(obj);
+                });
+                
+                sceneContent.appendChild(sceneObj);
+            });
+        }
+
+        // Выбор объекта
+        function selectObject(obj) {
+            appState.selectedObject = obj;
+            renderHierarchy();
+            renderScene();
+            renderInspector();
+            addConsoleMessage(`Selected: ${obj.name}`, "info");
+            
+            // Проверяем задание на выбор камеры
+            checkTaskCompletion();
+        }
+
+        // Рендеринг инспектора
+        function renderInspector() {
+            const inspectorContent = document.getElementById('inspector-content');
+            
+            if (!appState.selectedObject) {
+                inspectorContent.innerHTML = `
+                    <div id="no-selection">
+                        <p>Выберите объект для просмотра и редактирования свойств</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const obj = appState.selectedObject;
+            const gradeClass = getGradeClass(obj.grade);
+            
+            // Определяем, есть ли объект Player для прикрепления
+            const playerExists = appState.objects.some(o => o.name === "Player");
+            const isCamera = obj.type === "Camera";
+            const isPlayer = obj.name === "Player";
+            
+            inspectorContent.innerHTML = `
+                <div class="inspector-section">
+                    <h3>Transform</h3>
+                    <div class="property">
+                        <label>Position</label>
+                        <input type="text" value="(${obj.x.toFixed(1)}, ${obj.y.toFixed(1)}, 0.0)" readonly>
+                    </div>
+                    <div class="property">
+                        <label>Rotation</label>
+                        <input type="text" value="(0.0, 0.0, ${obj.rotation.toFixed(1)})" readonly>
+                    </div>
+                    <div class="property">
+                        <label>Scale</label>
+                        <input type="text" value="(${obj.scale.toFixed(1)}, ${obj.scale.toFixed(1)}, ${obj.scale.toFixed(1)})" readonly>
+                    </div>
+                    <div class="transform-controls">
+                        <button id="scale-up">Увеличить масштаб</button>
+                        <button id="rotate-btn">Повернуть на 45°</button>
+                    </div>
+                </div>
+                
+                <div class="inspector-section">
+                    <h3>Properties</h3>
+                    <div class="property">
+                        <label>Name</label>
+                        <input type="text" value="${obj.name}" id="object-name">
+                    </div>
+                    <div class="property">
+                        <label>Type</label>
+                        <select id="object-type">
+                            <option value="GameObject" ${obj.type === 'GameObject' ? 'selected' : ''}>GameObject</option>
+                            <option value="Camera" ${obj.type === 'Camera' ? 'selected' : ''}>Camera</option>
+                            <option value="Light" ${obj.type === 'Light' ? 'selected' : ''}>Light</option>
+                        </select>
+                    </div>
+                    ${isCamera && !isPlayer && playerExists ? `
+                    <div class="property">
+                        <label>Attach to Player</label>
+                        <button id="attach-btn">${obj.attachedTo === 'Player' ? 'Открепить от Player' : 'Прикрепить к Player'}</button>
+                    </div>
+                    ` : ''}
+                </div>
+                
+                <div class="inspector-section">
+                    <h3>Final Grade</h3>
+                    <div class="grade-display ${gradeClass}">${obj.grade}/100</div>
+                    <input type="range" min="0" max="100" value="${obj.grade}" class="grade-slider" id="grade-slider">
+                    <div class="property">
+                        <label>Grade Description</label>
+                        <input type="text" value="${getGradeDescription(obj.grade)}" readonly>
+                    </div>
+                </div>
+            `;
+            
+            // Добавляем обработчики событий
+            document.getElementById('object-name').addEventListener('change', updateObjectName);
+            document.getElementById('object-type').addEventListener('change', updateObjectType);
+            document.getElementById('grade-slider').addEventListener('input', updateObjectGrade);
+            
+            // Обработчики для новых кнопок
+            document.getElementById('scale-up').addEventListener('click', scaleUpObject);
+            document.getElementById('rotate-btn').addEventListener('click', rotateObject);
+            
+            if (isCamera && !isPlayer && playerExists) {
+                document.getElementById('attach-btn').addEventListener('click', toggleAttachToPlayer);
+            }
+        }
+
+        // Получить класс для оценки (для стилизации)
+        function getGradeClass(grade) {
+            if (grade >= 90) return 'grade-excellent';
+            if (grade >= 75) return 'grade-good';
+            if (grade >= 60) return 'grade-average';
+            return 'grade-poor';
+        }
+
+        // Получить описание оценки
+        function getGradeDescription(grade) {
+            if (grade >= 90) return 'Отлично';
+            if (grade >= 75) return 'Хорошо';
+            if (grade >= 60) return 'Удовлетворительно';
+            return 'Неудовлетворительно';
+        }
+
+        // Обновление имени объекта
+        function updateObjectName(e) {
+            appState.selectedObject.name = e.target.value;
+            renderHierarchy();
+            renderScene();
+            addConsoleMessage(`Renamed object to: ${e.target.value}`, "info");
+            
+            // Проверяем задания на переименование
+            checkTaskCompletion();
+        }
+
+        // Обновление типа объекта
+        function updateObjectType(e) {
+            appState.selectedObject.type = e.target.value;
+            renderScene();
+            renderInspector();
+            addConsoleMessage(`Changed object type to: ${e.target.value}`, "info");
+            
+            // Проверяем задание на изменение типа
+            checkTaskCompletion();
+        }
+
+        // Обновление оценки объекта
+        function updateObjectGrade(e) {
+            const grade = parseInt(e.target.value);
+            appState.selectedObject.grade = grade;
+            renderScene();
+            renderInspector();
+            addConsoleMessage(`Updated grade to: ${grade}`, "info");
+            
+            // Проверяем задание на установку оценки
+            checkTaskCompletion();
+        }
+
+        // Увеличение масштаба объекта
+        function scaleUpObject() {
+            appState.selectedObject.scale = 2.0;
+            renderScene();
+            renderInspector();
+            addConsoleMessage("Scale increased to 2.0", "success");
+            
+            // Проверяем задание на масштабирование
+            checkTaskCompletion();
+        }
+
+        // Поворот объекта
+        function rotateObject() {
+            appState.selectedObject.rotation = 45;
+            renderScene();
+            renderInspector();
+            addConsoleMessage("Object rotated to 45 degrees", "success");
+            
+            // Проверяем задание на поворот
+            checkTaskCompletion();
+        }
+
+        // Прикрепление/открепление камеры к Player
+        function toggleAttachToPlayer() {
+            if (appState.selectedObject.attachedTo === "Player") {
+                appState.selectedObject.attachedTo = null;
+                addConsoleMessage("Camera detached from Player", "info");
+            } else {
+                appState.selectedObject.attachedTo = "Player";
+                addConsoleMessage("Camera attached to Player", "success");
+            }
+            renderHierarchy();
+            renderScene();
+            renderInspector();
+            
+            // Проверяем задание на прикрепление камеры
+            checkTaskCompletion();
+        }
+
+        // Создание нового объекта
+        function createGameObject() {
+            const newObject = {
+                id: appState.nextObjectId++,
+                name: "New GameObject",
+                type: "GameObject",
+                x: 100 + Math.random() * 300,
+                y: 100 + Math.random() * 200,
+                grade: 50,
+                scale: 1,
+                rotation: 0,
+                attachedTo: null
+            };
+            
+            appState.objects.push(newObject);
+            renderHierarchy();
+            renderScene();
+            selectObject(newObject);
+            addConsoleMessage("Created new GameObject", "success");
+            
+            // Проверяем задания на создание объектов
+            checkTaskCompletion();
+        }
+
+        // Настройка обработчиков событий
+        function setupEventListeners() {
+            // Кнопка создания GameObject
+            document.getElementById('create-gameobject').addEventListener('click', createGameObject);
+            
+            // Кнопки Play/Pause/Stop
+            document.getElementById('play-btn').addEventListener('click', () => {
+                appState.isPlaying = true;
+                addConsoleMessage("Entering Play mode", "success");
+                checkTaskCompletion();
+            });
+            
+            document.getElementById('pause-btn').addEventListener('click', () => {
+                addConsoleMessage("Game paused", "warning");
+            });
+            
+            document.getElementById('stop-btn').addEventListener('click', () => {
+                appState.isPlaying = false;
+                addConsoleMessage("Exiting Play mode", "info");
+                checkTaskCompletion();
+            });
+            
+            // Клик по сцене для снятия выделения
+            document.getElementById('scene-content').addEventListener('click', (e) => {
+                if (e.target.classList.contains('scene-grid')) {
+                    appState.selectedObject = null;
+                    renderHierarchy();
+                    renderScene();
+                    renderInspector();
+                }
+            });
+            
+            // Закрытие модального окна
+            document.getElementById('close-modal').addEventListener('click', () => {
+                document.getElementById('results-modal').style.display = 'none';
+            });
+        }
+
+        // Функции для перетаскивания объектов
+        let isDragging = false;
+        let dragOffsetX, dragOffsetY;
+        let draggedObject;
+
+        function startDrag(e) {
+            isDragging = true;
+            draggedObject = appState.selectedObject;
+            
+            const rect = e.target.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+            
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('mouseup', stopDrag);
+            
+            e.preventDefault();
+        }
+
+        function drag(e) {
+            if (!isDragging || !draggedObject) return;
+            
+            const sceneRect = document.getElementById('scene-content').getBoundingClientRect();
+            draggedObject.x = e.clientX - sceneRect.left - dragOffsetX;
+            draggedObject.y = e.clientY - sceneRect.top - dragOffsetY;
+            
+            renderScene();
+            renderInspector();
+            
+            // Проверяем задание на перемещение объекта
+            checkTaskCompletion();
+        }
+
+        function stopDrag() {
+            isDragging = false;
+            draggedObject = null;
+            document.removeEventListener('mousemove', drag);
+            document.removeEventListener('mouseup', stopDrag);
+        }
+
+        // Добавление сообщений в консоль
+        function addConsoleMessage(message, type = "info") {
+            const consoleContent = document.getElementById('console-content');
+            const messageElement = document.createElement('div');
+            messageElement.className = `console-line log-${type}`;
+            messageElement.textContent = `> ${message}`;
+            consoleContent.appendChild(messageElement);
+            consoleContent.scrollTop = consoleContent.scrollHeight;
+        }
+
+        // Инициализация приложения после загрузки DOM
+        document.addEventListener('DOMContentLoaded', init);
+	</script>
+</body>
+
+</html>
